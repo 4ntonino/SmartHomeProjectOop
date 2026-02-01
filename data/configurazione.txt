@@ -1,0 +1,12 @@
+# Configurazione Smart Home
+# Nome Casa: Villa Epicode
+
+GRUPPO:Villa Epicode
+  GRUPPO:Cucina
+    LIGHT:Luce Principale:100.0
+    LIGHT:Luce Cappa:50.0
+  GRUPPO:Salotto
+    TV:Smart TV Samsung:200.0
+    THERMOSTAT:Termostato:0.0
+  GRUPPO:Camera
+    LIGHT:Luce Camera:60.0
