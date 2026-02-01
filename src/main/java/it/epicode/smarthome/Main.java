@@ -9,22 +9,6 @@ import it.epicode.smarthome.io.ConfigurazioneManager;
 import it.epicode.smarthome.iterator.HomeComponentIterator;
 import java.util.logging.Logger;
 
-/**
- * Classe principale dell'applicazione Smart Home.
- * 
- * Pattern utilizzati:
- * - Factory: DeviceFactory per creare i dispositivi
- * - Composite: RoomGroup contiene altri RoomGroup o dispositivi
- * - Iterator: HomeComponentIterator per attraversare i componenti
- * - Exception Shielding: DeviceException nasconde i dettagli tecnici
- * 
- * Tecnologie utilizzate:
- * - Collections: ArrayList in RoomGroup
- * - Generics: List<HomeComponent>
- * - Java I/O: ConfigurazioneManager per salvare/caricare file
- * - Logging: java.util.logging
- * - Multithreading: EnergyMonitor
- */
 public class Main {
     private static final Logger logger = Logger.getLogger(Main.class.getName());
 
