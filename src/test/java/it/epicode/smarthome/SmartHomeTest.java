@@ -11,8 +11,8 @@ import org.junit.Before;
 import static org.junit.Assert.*;
 
 /**
- * Test JUnit per il progetto Smart Home.
- * Testa Factory, Composite e Iterator pattern.
+ * Classe di Unit Testing.
+ * Verifico che ogni componente funzioni da solo prima di usarlo nel Main.
  */
 public class SmartHomeTest {
     
@@ -20,18 +20,20 @@ public class SmartHomeTest {
     private RoomGroup cucina;
     private HomeComponent luce;
     
+    // Eseguito prima di OGNI test.
+    // Serve a partire sempre da una situazione pulita (oggetti nuovi).
     @Before
     public void setUp() throws DeviceException {
-        // Preparo gli oggetti per i test
         casa = new RoomGroup("Casa Test");
         cucina = new RoomGroup("Cucina");
         luce = DeviceFactory.createDevice("LIGHT", "Luce Test", 100);
     }
     
-    // ========== TEST FACTORY PATTERN ==========
+    // --- Test Factory Pattern ---
     
     @Test
     public void testCreazioneLight() throws DeviceException {
+        // Controllo che la factory crei l'oggetto giusto e non sia null
         HomeComponent light = DeviceFactory.createDevice("LIGHT", "Lampada", 60);
         assertNotNull(light);
         assertEquals("Lampada", light.getName());
@@ -50,32 +52,39 @@ public class SmartHomeTest {
         assertNotNull(termo);
     }
     
+    // Test Negativi: verifico che il sistema blocchi i dati sbagliati
+    
     @Test(expected = DeviceException.class)
     public void testTipoNonValido() throws DeviceException {
+        // Deve fallire se chiedo un tipo che non esiste
         DeviceFactory.createDevice("FRIGO", "Frigo", 100);
     }
     
     @Test(expected = DeviceException.class)
     public void testNomeVuoto() throws DeviceException {
+        // Deve fallire se il nome è vuoto
         DeviceFactory.createDevice("LIGHT", "", 100);
     }
     
     @Test(expected = DeviceException.class)
     public void testPotenzaNegativa() throws DeviceException {
+        // La potenza non può essere negativa
         DeviceFactory.createDevice("LIGHT", "Luce", -50);
     }
     
-    // ========== TEST COMPOSITE PATTERN ==========
+    // --- Test Composite Pattern ---
     
     @Test
     public void testAggiungiComponente() {
         cucina.add(luce);
+        // Verifico che la lista interna sia cresciuta
         assertEquals(1, cucina.getComponents().size());
     }
     
     @Test
     public void testConsumoSpento() {
         cucina.add(luce);
+        // Appena aggiunto è spento, quindi consumo 0
         assertEquals(0, cucina.getPowerConsumption(), 0.01);
     }
     
@@ -83,19 +92,21 @@ public class SmartHomeTest {
     public void testConsumoAcceso() {
         cucina.add(luce);
         cucina.switchOn();
+        // Ora deve dare 100W
         assertEquals(100, cucina.getPowerConsumption(), 0.01);
     }
     
     @Test
     public void testAccensioneGruppo() {
+        // Propagazione: accendo la stanza -> deve accendersi la luce dentro
         cucina.add(luce);
         cucina.switchOn();
-        // Il consumo dovrebbe essere > 0 se acceso
         assertTrue(cucina.getPowerConsumption() > 0);
     }
     
     @Test
     public void testSpegnimentoGruppo() {
+        // Propagazione: spengo la stanza -> deve spegnersi tutto
         cucina.add(luce);
         cucina.switchOn();
         cucina.switchOff();
@@ -104,17 +115,20 @@ public class SmartHomeTest {
     
     @Test
     public void testGruppoNidificato() throws DeviceException {
+        // Testo la gerarchia completa: Casa -> Cucina -> Luci
         HomeComponent luce2 = DeviceFactory.createDevice("LIGHT", "Luce2", 50);
-        cucina.add(luce);
-        cucina.add(luce2);
+        
+        cucina.add(luce);  // 100W
+        cucina.add(luce2); // 50W
         casa.add(cucina);
         
         casa.switchOn();
-        // 100 + 50 = 150W
+        
+        // Deve sommare tutto ricorsivamente: 100 + 50 = 150
         assertEquals(150, casa.getPowerConsumption(), 0.01);
     }
     
-    // ========== TEST ITERATOR PATTERN ==========
+    // --- Test Iterator Pattern ---
     
     @Test
     public void testIteratorVuoto() {
@@ -126,6 +140,8 @@ public class SmartHomeTest {
     public void testIteratorConElementi() throws DeviceException {
         casa.add(cucina);
         HomeComponentIterator it = casa.createIterator();
+        
+        // Verifico che l'iteratore trovi l'elemento e poi finisca
         assertTrue(it.hasNext());
         assertEquals(cucina, it.next());
         assertFalse(it.hasNext());
@@ -135,14 +151,17 @@ public class SmartHomeTest {
     public void testIteratorReset() {
         casa.add(cucina);
         HomeComponentIterator it = casa.createIterator();
-        it.next();
+        
+        it.next(); // Leggo tutto
         assertFalse(it.hasNext());
-        it.reset();
+        
+        it.reset(); // Ricomincio
         assertTrue(it.hasNext());
     }
     
     @Test
     public void testContaDispositivi() throws DeviceException {
+        // Verifico il metodo ricorsivo che conta solo le foglie (luci/tv)
         HomeComponent luce2 = DeviceFactory.createDevice("LIGHT", "Luce2", 50);
         cucina.add(luce);
         cucina.add(luce2);

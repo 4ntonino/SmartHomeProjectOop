@@ -9,86 +9,53 @@ import it.epicode.smarthome.io.ConfigurazioneManager;
 import it.epicode.smarthome.iterator.HomeComponentIterator;
 import java.util.logging.Logger;
 
-/**
- * Classe principale che fa da "telecomando" di tutta la casa.
- * 
- * Qui metto insieme tutti i pattern che ho studiato:
- * - COMPOSITE: per costruire la gerarchia casa -> stanze -> dispositivi
- * - FACTORY: per creare i dispositivi senza usare "new" direttamente
- * - ITERATOR: per scorrere le stanze senza esporre l'ArrayList interno
- * - MULTITHREADING: un thread daemon che controlla i consumi in background
- * - EXCEPTION SHIELDING: catturo le eccezioni tecniche e mostro messaggi "umani"
- */
 public class Main {
     
-    // Logger per tracciare cosa succede (utile per debug)
     private static final Logger logger = Logger.getLogger(Main.class.getName());
 
     public static void main(String[] args) {
         logger.info("=== Sistema SmartHome avviato ===");
 
         try {
-            /*
-             * COMPOSITE PATTERN - Costruisco la struttura della casa
-             * 
-             * L'idea è trattare tutto come un "HomeComponent": sia una singola lampadina
-             * che un'intera stanza. Così quando chiamo switchOn() sulla casa,
-             * il comando "scende" automaticamente a tutte le stanze e dispositivi.
-             * 
-             * È come una matrioska: la casa contiene stanze, le stanze contengono dispositivi.
-             */
+            // --- 1. COMPOSITE: Struttura della casa ---
+            // Ho scelto questo pattern per gestire stanze e dispositivi allo stesso modo (HomeComponent).
+            // Mi permette di creare una gerarchia ad albero: Casa -> Stanze -> Dispositivi.
             RoomGroup myHouse = new RoomGroup("Villa Epicode");
             RoomGroup kitchen = new RoomGroup("Cucina");
             RoomGroup livingRoom = new RoomGroup("Salotto");
             RoomGroup bedroom = new RoomGroup("Camera");
 
-            /*
-             * FACTORY PATTERN - Creo i dispositivi
-             * 
-             * Invece di scrivere: new SmartLight("Luce", 100)
-             * uso: DeviceFactory.createDevice("LIGHT", "Luce", 100)
-             * 
-             * Perché? Se domani voglio aggiungere un nuovo tipo di dispositivo,
-             * modifico SOLO la Factory, non devo toccare il Main.
-             * Inoltre il Main non deve sapere che classi concrete esistono.
-             */
+            // --- 2. FACTORY: Creazione dispositivi ---
+            // Uso la Factory per centralizzare la creazione. 
+            // Vantaggio: se cambio come si costruisce una luce, lo modifico solo qui e non in tutto il main.
             HomeComponent light1 = DeviceFactory.createDevice("LIGHT", "Luce Principale", 100);
             HomeComponent light2 = DeviceFactory.createDevice("LIGHT", "Luce Cappa", 50);
             HomeComponent light3 = DeviceFactory.createDevice("LIGHT", "Luce Camera", 60);
             HomeComponent tv = DeviceFactory.createDevice("TV", "Smart TV Samsung", 200);
             HomeComponent thermostat = DeviceFactory.createDevice("THERMOSTAT", "Termostato", 1500);
 
-            // Monto la struttura: dispositivi dentro le stanze...
+            // Costruisco l'albero aggiungendo i dispositivi alle stanze...
             kitchen.add(light1);
             kitchen.add(light2);
             livingRoom.add(tv);
-            livingRoom.add(thermostat);  // il termostato consuma 1500W, servirà per testare il sovraccarico
+            livingRoom.add(thermostat); 
             bedroom.add(light3);
 
-            // ...e stanze dentro la casa
+            // ...e le stanze alla casa principale.
             myHouse.add(kitchen);
             myHouse.add(livingRoom);
             myHouse.add(bedroom);
 
-            /*
-             * JAVA I/O - Salvo la configurazione su file
-             * 
-             * ConfigurazioneManager usa FileWriter/BufferedWriter per scrivere
-             * lo stato della casa su un file .txt. Così simulo un sistema reale
-             * che deve "ricordare" come era configurato.
-             */
+            // --- PERSISTENZA SU FILE ---
+            // Simulo il salvataggio della configurazione (utile per ripristinare lo stato in futuro).
             System.out.println("\n--- SALVATAGGIO CONFIGURAZIONE SU FILE ---");
             ConfigurazioneManager configManager = new ConfigurazioneManager();
             configManager.salvaConfigurazione(myHouse);
-            System.out.println("Configurazione salvata!");
+            System.out.println("Configurazione salvata correttamente.");
 
-            /*
-             * ITERATOR PATTERN - Scorro le stanze senza esporre l'implementazione
-             * 
-             * RoomGroup internamente usa un ArrayList, ma chi usa l'iterator
-             * non lo sa e non gli interessa. Se domani cambio struttura dati,
-             * il codice qui sotto continua a funzionare uguale.
-             */
+            // --- 3. ITERATOR: Scorrere le stanze ---
+            // Uso l'iterator per non esporre la lista interna (incapsulamento).
+            // Chi usa questo codice non sa (e non deve sapere) che sotto c'è un ArrayList.
             System.out.println("\n--- USO DELL'ITERATOR PATTERN ---");
             System.out.println("Elenco stanze nella casa:");
             HomeComponentIterator iterator = myHouse.createIterator();
@@ -97,62 +64,52 @@ public class Main {
                 System.out.println("  - " + stanza.getName());
             }
 
-            /*
-             * MULTITHREADING - Avvio il monitor energetico
-             * 
-             * EnergyMonitor gira su un thread separato e controlla ogni tot millisecondi
-             * se il consumo totale supera la soglia (300W in questo caso).
-             * È un thread daemon, quindi muore quando il programma principale finisce.
-             */
+            // --- 4. MULTITHREADING: Monitor consumi ---
+            // Questo thread gira in background e controlla se superiamo la soglia (300W).
+            // È fondamentale che sia un thread separato per non bloccare l'esecuzione principale.
             EnergyMonitor monitor = new EnergyMonitor(myHouse, 300);
             Thread monitorThread = new Thread(monitor);
             monitorThread.start();
 
-            // Mostro lo stato iniziale (tutto spento, consumo 0W)
-            System.out.println("\n--- STATO INIZIALE ---");
-            myHouse.printStatus("");
-            System.out.println("Totale dispositivi: " + myHouse.contaDispositivi());
-
-            // Accendo la cucina: 100W + 50W = 150W (sotto soglia, tutto ok)
-            System.out.println("\n--- ACCENSIONE CUCINA ---");
-            kitchen.switchOn();
+            // --- INIZIO TEST FUNZIONALE ---
             
-            // Aspetto un po' per far lavorare il monitor
+            System.out.println("\n--- STATO INIZIALE ---");
+            myHouse.printStatus(""); // Metodo ricorsivo del Composite
+            
+            // Test 1: Accendo la cucina (Carico ok)
+            System.out.println("\n--- ACCENSIONE CUCINA ---");
+            kitchen.switchOn(); // Il comando si propaga a tutte le luci della cucina
+            
+            // Aspetto un attimo per dare tempo al monitor di leggere il valore
             Thread.sleep(4000);
 
-            // Accendo il salotto: 200W + 1500W = 1700W totali -> ALLARME SOVRACCARICO!
-            System.out.println("\n--- ACCENSIONE TV (Provoca sovraccarico) ---");
+            // Test 2: Accendo il salotto (Carico eccessivo -> Allarme)
+            // TV (200W) + Termostato (1500W) + Cucina accesa = Sovraccarico
+            System.out.println("\n--- ACCENSIONE SALOTTO (Provoca sovraccarico) ---");
             livingRoom.switchOn();
 
-            Thread.sleep(4000);
+            Thread.sleep(4000); // Scatta l'allarme in console
 
             System.out.println("\n--- STATO ATTUALE ---");
             myHouse.printStatus("");
 
-            // Spengo tutto con UNA sola chiamata (grazie al Composite!)
+            // Spengo tutto in un colpo solo (vantaggio del Composite)
             System.out.println("\n--- SPEGNIMENTO GENERALE ---");
             myHouse.switchOff();
 
-            // Fermo il thread monitor in modo pulito
+            // Chiudo il thread di monitoraggio 
             monitor.stop();
-            monitorThread.join();  // aspetto che il thread finisca
+            monitorThread.join(); 
             
             System.out.println("\n=== Sistema arrestato correttamente ===");
 
         } catch (DeviceException e) {
-            /*
-             * EXCEPTION SHIELDING
-             * 
-             * DeviceException wrappa le eccezioni tecniche (IOException, ecc.)
-             * e offre un messaggio "user-friendly" da mostrare all'utente.
-             * I dettagli tecnici li loggo per il debug, ma l'utente vede solo
-             * qualcosa tipo "Errore durante il salvataggio della configurazione".
-             */
+            // Gestione errori 
+            // Nascondo l'errore tecnico e mostro un messaggio leggibile.
             System.err.println(e.getMessaggioUtente());
-            logger.severe("Errore: " + e.getMessage());
+            logger.severe("Dettaglio tecnico: " + e.getMessage());
         } catch (InterruptedException e) {
-            // Thread.sleep() può essere interrotto, devo gestirlo
-            logger.severe("Thread interrotto");
+            logger.severe("Il thread principale è stato interrotto.");
         }
     }
 }

@@ -6,13 +6,17 @@ import java.util.List;
 import java.util.logging.Logger;
 
 /**
- * Rappresenta un gruppo di componenti (es. una stanza o l'intera casa).
- * Pattern Composite: può contenere altri gruppi o dispositivi singoli.
+ * Classe "Composite" del pattern.
+ * Rappresenta un nodo che può avere figli (es. una Stanza contiene dispositivi, 
+ * una Casa contiene Stanze).
+ * * Gestisce una lista di componenti e delega le operazioni ai figli.
  */
 public class RoomGroup implements HomeComponent {
     private static final Logger logger = Logger.getLogger(RoomGroup.class.getName());
     
     private String name;
+    // Uso una lista generica, ma grazie all'Iterator potrei cambiarla 
+    // in un Set o Array senza rompere il codice esterno.
     private List<HomeComponent> components = new ArrayList<>();
 
     public RoomGroup(String name) {
@@ -20,7 +24,7 @@ public class RoomGroup implements HomeComponent {
     }
 
     /**
-     * Aggiunge un componente al gruppo.
+     * Metodo per costruire l'albero (aggiungo foglie o altri gruppi).
      */
     public void add(HomeComponent component) {
         if (component != null) {
@@ -28,24 +32,19 @@ public class RoomGroup implements HomeComponent {
         }
     }
     
-    /**
-     * Rimuove un componente dal gruppo.
-     */
     public void remove(HomeComponent component) {
         components.remove(component);
     }
     
-    /**
-     * Restituisce la lista dei componenti.
-     * Usato per l'iteratore.
-     */
+    // Serve solo alla Factory dell'Iterator, non dovrei usarlo fuori.
     public List<HomeComponent> getComponents() {
         return components;
     }
     
     /**
-     * Crea un iteratore per attraversare i componenti.
-     * QUESTO E' IL PATTERN ITERATOR!
+     * [PATTERN ITERATOR]
+     * Invece di far ciclare la lista direttamente dall'esterno,
+     * fornisco un oggetto specializzato nel farlo.
      */
     public HomeComponentIterator createIterator() {
         return new HomeComponentIterator(components);
@@ -55,7 +54,9 @@ public class RoomGroup implements HomeComponent {
     public void switchOn() {
         logger.info("Master Switch ON: " + name);
         
-        // Uso l'iterator invece del for-each normale
+        // PROPAGAZIONE (Cuore del Composite)
+        // Scorro tutti i figli e accendo anche loro.
+        // Se un figlio è un'altra stanza, si ripeterà ricorsivamente.
         HomeComponentIterator iterator = createIterator();
         while (iterator.hasNext()) {
             HomeComponent c = iterator.next();
@@ -67,7 +68,7 @@ public class RoomGroup implements HomeComponent {
     public void switchOff() {
         logger.info("Master Switch OFF: " + name);
         
-        // Uso l'iterator
+        // Spegne tutto l'albero sotto.
         HomeComponentIterator iterator = createIterator();
         while (iterator.hasNext()) {
             HomeComponent c = iterator.next();
@@ -79,7 +80,8 @@ public class RoomGroup implements HomeComponent {
     public double getPowerConsumption() {
         double totale = 0;
         
-        // Uso l'iterator per calcolare il consumo totale
+        // AGGREGAZIONE
+        // Chiedo a ogni figlio quanto consuma e sommo tutto.
         HomeComponentIterator iterator = createIterator();
         while (iterator.hasNext()) {
             HomeComponent c = iterator.next();
@@ -96,9 +98,11 @@ public class RoomGroup implements HomeComponent {
 
     @Override
     public void printStatus(String indent) {
+        // Stampo me stesso...
         System.out.println(indent + "🏠 GRUPPO: " + name + " (Carico: " + getPowerConsumption() + "W)");
         
-        // Uso l'iterator per stampare lo stato
+        // ...e poi chiedo ai figli di stamparsi, aumentando l'indentazione
+        // per creare l'effetto visivo a gradini nella console.
         HomeComponentIterator iterator = createIterator();
         while (iterator.hasNext()) {
             HomeComponent c = iterator.next();
@@ -107,7 +111,8 @@ public class RoomGroup implements HomeComponent {
     }
     
     /**
-     * Conta quanti dispositivi ci sono nel gruppo (ricorsivo).
+     * Metodo extra per contare quanti dispositivi "foglia" ci sono in totale.
+     * Usa la ricorsione.
      */
     public int contaDispositivi() {
         int count = 0;
@@ -115,9 +120,10 @@ public class RoomGroup implements HomeComponent {
         while (iterator.hasNext()) {
             HomeComponent c = iterator.next();
             if (c instanceof RoomGroup) {
-                // Se è un gruppo, conta ricorsivamente
+                // Se trovo un gruppo, scendo in profondità (Ricorsione)
                 count += ((RoomGroup) c).contaDispositivi();
             } else {
+                // Se è una foglia (dispositivo), incremento
                 count++;
             }
         }
