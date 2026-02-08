@@ -1,14 +1,17 @@
 package it.epicode.smarthome;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import org.junit.Before;
+import org.junit.Test;
+
 import it.epicode.smarthome.composite.HomeComponent;
 import it.epicode.smarthome.composite.RoomGroup;
 import it.epicode.smarthome.exception.DeviceException;
 import it.epicode.smarthome.factory.DeviceFactory;
 import it.epicode.smarthome.iterator.HomeComponentIterator;
-
-import org.junit.Test;
-import org.junit.Before;
-import static org.junit.Assert.*;
 
 /**
  * Classe di Unit Testing.
